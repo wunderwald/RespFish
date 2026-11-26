@@ -27,6 +27,7 @@ Two windows open:
 | **Trials** | Number of trials in the session (default `MAX_NUM_TRIALS`, 30). Filled in when the loaded preset defines `numTrials`, but stays editable — the value in the field at Start is used (whole number ≥ 1). Locked once calibration begins. A warning appears next to it if the number isn't a multiple of 4: left/right and pufferfish/starfish are balanced in blocks of 4, so other counts aren't exactly balanced (the session still runs). |
 | **Trial secs** | How long each trial shows the fish, in seconds (default `TRIAL_DURATION_SECS`, 10). The response window (**Response secs**) comes on top. Filled in when the loaded preset defines `trialDurationSecs`, but stays editable (whole number ≥ 1). Locked once calibration begins; recorded in `trialData.csv` (`trialDurationSecs`). |
 | **Response secs** | How long the answer screen stays up **at most**, in seconds (default `RESPONSE_TIMEOUT_SECS`, 5): an answer moves on right away; no answer by then is recorded as `timeout`. Filled in when the loaded preset defines `responseTimeoutSecs`, but stays editable (whole number ≥ 1). Locked once calibration begins; recorded in `trialData.csv` (`responseTimeoutSecs`). |
+| **Show instructions** | Show the explanation screens before the calibration and before trial 1 (default on, `SHOW_INSTRUCTIONS`). Off: Start goes straight into the calibration, and after it the session waits on a plain background for **Space** / **Next** before trial 1 (no `instructions_*` markers). Set by a preset's `showInstructions` (stays editable); locked once the session starts; recorded in `trialData.csv` (`showInstructions`). |
 | **Use stories** | Shows a story before each trial (adults) — see [Stories](#stories-optional). Off by default; when ticked, the **stories** row appears under the settings bar and the default story file loads. |
 | **Read out questions** | Reads each question aloud (German, local Piper TTS) when the answer screen appears — see [Question read-out](#question-read-out-tts). On by default when TTS is installed; unticked and disabled, with a warning next to it, when it isn't. Locked once calibration begins; recorded per trial (`questionAudio`). |
 | **Retry calibration** | Appears only if calibration fails (no signal received, or the signal was flat). Restarts the calibration recording. |
@@ -172,6 +173,7 @@ Flags in [app/modules/ibreath/config.js](./modules/ibreath/config.js):
 | Flag | Default | Effect |
 |---|---|---|
 | `AUTO_ADVANCE` | `true` | Skip READY state between trials |
+| `SHOW_INSTRUCTIONS` | `true` | Default for the **Show instructions** switch |
 | `SHOW_QUESTIONS` | `true` | Show a post-trial response screen after each trial |
 | `QUESTIONS` | `[{ id: 'sync', ... , probability: 1 }]` | The active question set. Replaced wholesale by a loaded preset's `questions` list — see [Presets](#presets). |
 | `FLASHING_IMAGE` | `true` | Enable lightning flash on 50 % of trials |
@@ -220,6 +222,7 @@ One row per trial, appended after each trial ends (or after the response screen)
 | `rangeMin`, `rangeMax` | Signal range (native units) mapped to stimulus `[0, 1]` for this trial — see [Signal range](#signal-range) |
 | `trialDurationSecs` | Trial duration (s) used in this session — the **Trial secs** field |
 | `responseTimeoutSecs` | Maximum response window (s) used in this session — the **Response secs** field |
+| `showInstructions` | `true` / `false` — the **Show instructions** switch for this session |
 | `breathFilter` | Breath filter used in this session, e.g. `butterworth2_1.5Hz_fs100` — see [breath filter](signal.md#breath-filter); `none` with *Peaks only* |
 | `signalType` | `physiological` (iBreath) or `peaksOnly` (iBeat) |
 | `preset` | Name of the loaded preset (its `name` field, or the file name for a browsed file without one); empty without a preset |
@@ -327,6 +330,7 @@ A preset is a JSON file that bundles a set of iBreath settings — the experimen
   "numTrials": 32,
   "trialDurationSecs": 10,
   "responseTimeoutSecs": 5,
+  "showInstructions": true,
   "questions": [
     { "id": "sync",        "probability": 0.8, "text": "Hat der Fisch genau zu deinem Atem gepasst?", "answers": ["yes", "no"], "labels": ["ja", "nein"] },
     { "id": "placeholder", "probability": 0.2, "text": "Placeholder question — replace before use", "answers": ["yes", "no"], "labels": ["ja", "nein"] }
@@ -344,6 +348,7 @@ Every field is optional except `questions`' internal shape (if `questions` is pr
 | `numTrials` | Whole number ≥ 1 — fills in the **Trials** field (still editable). Omit to leave the field as it is (default 30). An invalid value is ignored and a warning appears next to the preset selector. All bundled presets set `32`. |
 | `trialDurationSecs` | Whole number ≥ 1 — fills in the **Trial secs** field (still editable), same rules. All bundled presets set `10`. |
 | `responseTimeoutSecs` | Whole number ≥ 1 — fills in the **Response secs** field (still editable), same rules. All bundled presets set `5`. |
+| `showInstructions` | `true` / `false` — sets the **Show instructions** switch (still editable). All bundled presets set `true`. |
 | `questions` | Replaces `CONFIG.QUESTIONS` wholesale for the session (applied at Start). Omit to keep the built-in default (100% `sync`). |
 | `configOverrides` | Arbitrary `key: value` pairs applied directly onto `CONFIG` at Start (after resetting CONFIG to its hardcoded defaults, so a previous session's preset never silently lingers). Any key in [config.js](./modules/ibreath/config.js) can be overridden this way — this is how the iBeat presets carry their peak-envelope timings. The signal pipeline (smoother, peak envelope, async delay buffer) is rebuilt after the overrides are applied, so `PEAK_*` and `DELAY_VALUES_MS` overrides take effect too. |
 

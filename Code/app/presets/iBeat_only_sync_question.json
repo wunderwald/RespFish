@@ -5,6 +5,7 @@
   "numTrials": 32,
   "trialDurationSecs": 10,
   "responseTimeoutSecs": 5,
+  "showInstructions": true,
   "questions": [
     { "id": "sync", "probability": 1, "text": "Hat der Fisch genau zu deinem Herzschlag gepasst?", "answers": ["yes", "no"], "labels": ["ja", "nein"] }
   ],

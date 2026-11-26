@@ -295,7 +295,7 @@ export default class IBreath {
 
   // ── State machine ──────────────────────────────────────────────────────
 
-  #beginCalibration({ debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, presetName, questions, configOverrides } = {}) {
+  #beginCalibration({ debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, showInstructions, presetName, questions, configOverrides } = {}) {
     // Reset to the hardcoded defaults first so a previous session's preset
     // (configOverrides) never silently lingers into a session that loads no
     // preset, or a different one that doesn't mention the same keys.
@@ -316,6 +316,7 @@ export default class IBreath {
     // Response window (max time on the answer screen) from the "response
     // secs" field (a preset's responseTimeoutSecs, or the experimenter's).
     if (Number.isInteger(responseTimeoutSecs) && responseTimeoutSecs >= 1) CONFIG.RESPONSE_TIMEOUT_SECS = responseTimeoutSecs;
+    if (typeof showInstructions === 'boolean') CONFIG.SHOW_INSTRUCTIONS = showInstructions;
     // Stories: the chosen group's stories set the number of trials (one
     // story per trial, assigned below).
     const storyItems = Array.isArray(stories?.items) && stories.items.length ? stories.items : null;
@@ -347,7 +348,7 @@ export default class IBreath {
     this.#hud.inputsLocked = true;
     this.#hud.pauseVisible = false;
     this.#hud.nextVisible  = true;
-    this.#hud.stateText    = 'explaining calibration — press Space or Next';
+    this.#hud.stateText    = CONFIG.SHOW_INSTRUCTIONS ? 'explaining calibration — press Space or Next' : 'starting calibration…';
     // After the state text: a preset warning from here must not be
     // overwritten (and must restore to the text above, not a stale one).
     this.#delayIndex = this.#initialDelayIndex();
@@ -359,6 +360,7 @@ export default class IBreath {
       { signalType: this.#inputSignalType, preset: presetName ?? '',
         trialDurationSecs: CONFIG.TRIAL_DURATION_SECS,
         responseTimeoutSecs: CONFIG.RESPONSE_TIMEOUT_SECS,
+        showInstructions: CONFIG.SHOW_INSTRUCTIONS,
         storyFile:  this.#stories?.file ?? '',
         storyGroup: this.#stories?.group ?? '',
         storyAdvance: this.#stories ? (this.#stories.advance === 'auto' ? `auto_${this.#stories.autoSecs}s` : 'space') : '',
@@ -368,7 +370,11 @@ export default class IBreath {
     this.#csv.init();
     if (this.#stories) this.#csv.writeStoryAssignment(this.#trials);
     this.#markers.send(`task_start_${this.#taskName}`);
-    this.#markers.send('instructions_cal_start');
+    if (CONFIG.SHOW_INSTRUCTIONS) {
+      this.#markers.send('instructions_cal_start');
+    } else {
+      this.#startCalibration();   // no explanation: straight into the calibration
+    }
   }
 
   #startCalibration() {
@@ -433,13 +439,16 @@ export default class IBreath {
     this.#calFailed = false;
     this.#hud.calFailed = false;
 
-    // Explain the task; Space/Next then starts trial 1.
-    this.#state = STATE.INSTRUCTIONS_TASK;
+    // Explain the task; Space/Next then starts trial 1. Without
+    // instructions: wait on a plain background (READY) instead.
+    this.#state = CONFIG.SHOW_INSTRUCTIONS ? STATE.INSTRUCTIONS_TASK : STATE.READY;
     this.#hud.stateTimer   = { startedAt: Date.now(), duration: null };
     this.#hud.pauseVisible = false;
-    this.#hud.stateText    = 'explaining the task — press Space or Next';
+    this.#hud.stateText    = CONFIG.SHOW_INSTRUCTIONS
+      ? 'explaining the task — press Space or Next'
+      : 'calibrated — press Space or Next to start trial 1';
     this.#hud.nextVisible  = true;
-    this.#markers.send('instructions_task_start');
+    if (CONFIG.SHOW_INSTRUCTIONS) this.#markers.send('instructions_task_start');
   }
 
   #retryCalibration() {

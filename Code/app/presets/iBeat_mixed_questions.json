@@ -5,6 +5,7 @@
   "numTrials": 32,
   "trialDurationSecs": 10,
   "responseTimeoutSecs": 5,
+  "showInstructions": true,
   "questions": [
     { "id": "sync",  "probability": 0.8,    "text": "Hat der Fisch genau zu deinem Herzschlag gepasst?",   "answers": ["yes", "no"], "labels": ["ja", "nein"] },
     { "id": "flash", "probability": 0.06,   "text": "Hast du den rosa Fisch blinken sehen?",          "answers": ["yes", "no"], "labels": ["ja", "nein"] },

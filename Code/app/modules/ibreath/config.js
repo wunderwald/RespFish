@@ -103,6 +103,12 @@ export const CONFIG = {
   // Experiment control
   AUTO_ADVANCE: true,      // skip the READY state — advance to next trial automatically (fixed — not exposed in experimenter UI)
 
+  // Explanation screens before the calibration and before trial 1 — the
+  // experimenter's "show instructions" switch (a preset's showInstructions
+  // sets it). Off: Start goes straight into the calibration, and after it
+  // the session waits (Space/Next) on a plain background before trial 1.
+  SHOW_INSTRUCTIONS: true,
+
   // Stories (optional — the experimenter's "use stories" switch): a story
   // from a CSV file (modules/ibreath/stories.js) is shown before each
   // trial's animation; the chosen group's stories set the number of trials.

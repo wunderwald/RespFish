@@ -36,10 +36,10 @@ export class RemoteHud {
                 onRetryCalibration, onUseDefaultCalibration, onSetUseEyeTracking,
                 onEyelinkStartRecording, onEyelinkStopRecording }) {
     window.api.hud.onAction(({ type, subjectCode, value,
-                               debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, presetName, questions, configOverrides }) => {
+                               debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, showInstructions, presetName, questions, configOverrides }) => {
       if (subjectCode !== undefined) this.#subjectCode = subjectCode;
       switch (type) {
-        case 'start':           onStart({ debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, presetName, questions, configOverrides }); break;
+        case 'start':           onStart({ debugGaze, inputSignalType, calibrationSecs, numTrials, trialDurationSecs, responseTimeoutSecs, readQuestions, stories, showInstructions, presetName, questions, configOverrides }); break;
         case 'next':            onNext(); break;
         case 'abort':           onAbort(); break;
         case 'response':        onResponse?.(value); break;

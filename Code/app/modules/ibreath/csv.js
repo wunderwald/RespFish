@@ -32,6 +32,7 @@ export class IBreathCSV {
   #breathFilter;
   #trialDurationSecs;
   #responseTimeoutSecs;
+  #showInstructions;
   #storyFile;
   #storyGroup;
   #storyAdvance;
@@ -47,6 +48,7 @@ export class IBreathCSV {
     this.#breathFilter = session.breathFilter ?? '';   // filter label, e.g. butterworth2_1.5Hz_fs100
     this.#trialDurationSecs = session.trialDurationSecs ?? '';
     this.#responseTimeoutSecs = session.responseTimeoutSecs ?? '';
+    this.#showInstructions = session.showInstructions ?? '';
     // Stories (empty when the feature is off). Free text → no commas/line breaks.
     this.#storyFile    = cell(session.storyFile);
     this.#storyGroup   = cell(session.storyGroup);
@@ -61,7 +63,7 @@ export class IBreathCSV {
 
     this.#trialHeader =
       'trialIndex,subject,questionType,synchronous,img,lr,stimX0,stimY0,stimX1,stimY1,delayMs,' +
-      'rangeMin,rangeMax,breathFilter,trialDurationSecs,responseTimeoutSecs,signalType,preset,calibration,ITI,startTime,endTime,aborted,abortReason,storyFile,storyGroup,storyAdvance,storyNumber,storySecs' +
+      'rangeMin,rangeMax,breathFilter,trialDurationSecs,responseTimeoutSecs,showInstructions,signalType,preset,calibration,ITI,startTime,endTime,aborted,abortReason,storyFile,storyGroup,storyAdvance,storyNumber,storySecs' +
       (CONFIG.SHOW_QUESTIONS ? ',response,questionAudio' : '') +
       (CONFIG.FLASHING_IMAGE ? ',flashImage,flashScheduledTime,flashX,flashY,flashShown' : '') + '\n';
   }
@@ -155,6 +157,7 @@ export class IBreathCSV {
       `${this.#breathFilter},` +
       `${this.#trialDurationSecs},` +
       `${this.#responseTimeoutSecs},` +
+      `${this.#showInstructions},` +
       `${this.#signalType},${this.#preset},${this.#calibration},` +
       `${trial.ITI},` +
       `${trial.startTime ?? ''},` +

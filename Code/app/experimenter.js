@@ -164,6 +164,8 @@ if (frontend === 'ibreath') {
     <label title="Read each question aloud (German, local Piper TTS) when the answer screen appears">
       <input type="checkbox" id="s-read-questions" disabled> read out questions</label>
     <span id="s-tts-status" style="font-size:11px;opacity:0.6">checking TTS…</span>
+    <label title="Explanation screens before the calibration and before trial 1. Off: Start goes straight into the calibration; after it, Space/Next starts trial 1. A preset's showInstructions sets it.">
+      <input type="checkbox" id="s-show-instructions" ${CONFIG.SHOW_INSTRUCTIONS ? 'checked' : ''}> show instructions</label>
     <label title="Show a story (from a CSV file) before each trial — one trial per story">
       <input type="checkbox" id="s-use-stories"> use stories</label>
   `;
@@ -207,6 +209,7 @@ if (frontend === 'ibreath') {
   const presetWarningEl   = document.getElementById('ib-preset-warning');
   const readQuestionsBox  = document.getElementById('s-read-questions');
   const useStoriesBox     = document.getElementById('s-use-stories');
+  const showInstructionsBox = document.getElementById('s-show-instructions');
   // Stories row — appears under the settings bar while "use stories" is on.
   const storiesBar = document.createElement('div');
   storiesBar.id = 'stories-bar';
@@ -378,6 +381,7 @@ if (frontend === 'ibreath') {
       trialDurationSecs,
       responseTimeoutSecs,
       readQuestions:   readQuestionsBox.checked,
+      showInstructions: showInstructionsBox.checked,
       stories,
       questions:       activePreset?.questions ?? null,
       configOverrides: activePreset?.configOverrides ?? null,
@@ -473,6 +477,9 @@ if (frontend === 'ibreath') {
     } else {
       signalTypeSelect.disabled = false;
     }
+
+    // "show instructions": set by the preset if it defines it (stays editable).
+    if (typeof preset?.showInstructions === 'boolean') showInstructionsBox.checked = preset.showInstructions;
 
     if (preset?.useEyeTracking != null) {
       setEyeTracking(preset.useEyeTracking);
