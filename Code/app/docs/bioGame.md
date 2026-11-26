@@ -25,6 +25,7 @@ Two windows open:
 | **Natural BPM** | Only visible in the Control and Regulation groups. Sets the target curve frequency. Filled in automatically from the subject's **Resting** baseline (the average of the methods in `output_data/baseline/<subject>_baseline_resting_estimates.csv` within 4–25 BPM; older recordings without a name: `<subject>_baseline_estimates.csv`), re-checked whenever the subject code changes. Other baselines (Post slow, …) are never used. The valid range and the default depend on the **BPM range** switch next to the field: **Child** (default) **16–20 BPM, default 18**; **Adult 10–20 BPM, default 15** (`NATURAL_BPM_PROFILES` / `NATURAL_BPM_PROFILE` in `bioGame_config.js`). If the average is outside the selected range, it is not used: the field is set to that profile's default and an amber ⚠ warning next to it shows the rejected average. Flipping the switch re-checks the subject's estimates against the new range (and switches to the new default if needed); a typed value is kept if it lies in the new range, otherwise replaced by the default. A typed value outside the range is allowed but flagged. **Start waits for the lookup:** after the subject code is typed, Start stays disabled (status: "looking up Resting baseline…") until that subject's baseline has been read, so a quick Start can't send the previous value; once the session has started, the field no longer changes. Without a Resting baseline, the field also starts at the profile's default; enter the value manually if needed (a typed value is kept when the subject code changes and no baseline is found). |
 | **Show target curve** | Overlays the sinusoidal target curve on screen (for debugging / operator monitoring). |
 | **Cal secs** | How many seconds to calibrate the breath signal (default 10 s). Calibration captures the participant's breathing range. |
+| **Post-calibration** | Off by default. On: after the last game, a second calibration-like phase of the same length (**Cal secs**) — see [Post-calibration](#post-calibration-optional). Locked once the session starts; recorded (`post_calibration` setting). |
 | **Retry calibration** | Appears only if calibration fails (no signal received, or the signal was flat). Restarts the calibration recording. |
 | **Use default calibration** | Appears only if calibration fails. Skips to the ready state using `CONFIG.DEFAULT_CAL_RANGE` instead of a measured range. |
 | **Data dir** | Folder where CSV files are saved. Click **…** to pick a different folder. Default: `bioGameData/` inside the app folder. |
@@ -71,8 +72,16 @@ stream ready → [Start] → Explanation: "Let's get ready!"  → [Space / Next]
                               ↓
                          Game  (5 min)
                               ↓
+               [Explanation: "Let's get ready!"  → [Space / Next]]   (post-calibration on)
+                              ↓
+               [Post-calibration (cal secs)]                        (post-calibration on)
+                              ↓
                           Done screen
 ```
+
+### Post-calibration (optional)
+
+With **Post-calibration** ticked, the task doesn't end with the last game (finished or aborted): the calibration explanation is shown again (waits for **Space** / **Next** — button "Start post-calibration"), then a phase that looks like the calibration and lasts as long (**Cal secs**). Nothing is calibrated — the game is over — it only **records**: every breath sample goes to `postCalibration.csv` (see [Data output](#data-output)), the measured range (5th–95th percentile, like the calibration) is logged as `post_calibration_complete` for comparison with `calibration_complete`, and markers frame the phase. The experimenter's **time left** counts it down. The task ends (`task_end_biogame`, done screen) when it's over; closing the window during it saves the rows recorded so far.
 
 The task is **one game** (`NUM_BLOCKS: 1` in `bioGame_config.js`). The code still supports more: with `NUM_BLOCKS` > 1, an intermission screen (score of the finished game, Space / Next to continue) comes between the games, and the end screen adds a per-game breakdown.
 
@@ -128,15 +137,19 @@ One row per simulation frame (`SIM_FPS`, 60 per second) during game N.
 | `itemCount` | Items currently on screen (not yet passed the avatar) |
 | `breathFilter` | Breath filter used in this session, e.g. `butterworth2_1.5Hz_fs100` (type, cut-off, stream sample rate) — see [breath filter](signal.md#breath-filter) |
 
+### Post-calibration — `postCalibration.csv`
+
+Only with **Post-calibration** on. One row per breath sample (stream rate) during the post-calibration: `timestamp` (ISO wall-clock), `t` (seconds since the phase started), `breathRaw`, `breathSmoothed` (after the [breath filter](signal.md#breath-filter)).
+
 ### Events — `eventData.csv`
 
-Session settings rows: `target_bpm` (`SLOW_BPM`, 10, in the slow group, else the entered natural BPM), `natural_bpm_source` (where the natural-BPM field's value came from: `baseline` = Resting average, `fallback` = average outside the profile's range, so its default was used, `manual` = typed by the experimenter, `default` = no usable baseline found, so the profile's default was used), `baseline_bpm` (the Resting average, empty if none was found; recorded even when out of range or overridden), `bpm_profile` (`child` / `adult` — the **BPM range** switch), `bpm_profile_range` (e.g. `16-20`), `show_curve`, `calibration_secs`, `breath_filter` (as the `breathFilter` column), `sample_rate_source` (where the filter's sample rate came from: `nominal` = the LSL stream's declared rate, `measured` = counted from incoming samples, `default` = neither known, 100 Hz assumed), `num_blocks`, `block_duration_secs`, `sim_fps`.
+Session settings rows: `post_calibration` (`true` / `false` — the **Post-calibration** switch), `target_bpm` (`SLOW_BPM`, 10, in the slow group, else the entered natural BPM), `natural_bpm_source` (where the natural-BPM field's value came from: `baseline` = Resting average, `fallback` = average outside the profile's range, so its default was used, `manual` = typed by the experimenter, `default` = no usable baseline found, so the profile's default was used), `baseline_bpm` (the Resting average, empty if none was found; recorded even when out of range or overridden), `bpm_profile` (`child` / `adult` — the **BPM range** switch), `bpm_profile_range` (e.g. `16-20`), `show_curve`, `calibration_secs`, `breath_filter` (as the `breathFilter` column), `sample_rate_source` (where the filter's sample rate came from: `nominal` = the LSL stream's declared rate, `measured` = counted from incoming samples, `default` = neither known, 100 Hz assumed), `num_blocks`, `block_duration_secs`, `sim_fps`.
 
 | Column | Description |
 |---|---|
 | `timestamp` | ISO-8601 wall-clock time |
 | `blockIndex` | 1 / 2 / … (1-based); empty for session-level rows (`session_start`, `setting`, calibration) |
-| `event` | `session_start`, `setting` (session settings, written right after `session_start`: value1 = name, value2 = value; a later `setting` row with the same name = changed mid-session), `calibration_complete` / `calibration_default_used` (value1 = range min, value2 = max), `calibration_failed`, `item_collect`, `item_miss`, `block_end`, `block_abort`, `frame_drop_warning`, `frame_drop_recovered`, `session_closed` |
+| `event` | `session_start`, `setting` (session settings, written right after `session_start`: value1 = name, value2 = value; a later `setting` row with the same name = changed mid-session), `calibration_complete` / `calibration_default_used` (value1 = range min, value2 = max), `calibration_failed`, `post_calibration_complete` (post-calibration's range: value1 = min, value2 = max) / `post_calibration_no_range` (no samples or a flat signal), `item_collect`, `item_miss`, `block_end`, `block_abort`, `frame_drop_warning`, `frame_drop_recovered`, `session_closed` |
 | `value1` | Score at collect / block end — group for `session_start` — render ratio (0–1) for `frame_drop_*` — state the window was closed in for `session_closed` |
 | `value2` | Block time in seconds at the event — scene for `session_start` |
 
@@ -165,5 +178,7 @@ MARKER_STREAM_URL: 'ws://localhost:8765',
 | `item_collect_b<N>_s<score>` | item collected |
 | `item_miss_b<N>` | item missed |
 | `task_start_biogame` | Start pressed — session begins (before the calibration explanation) |
-| `task_end_biogame` | last game finished (or aborted) — session complete |
+| `instructions_postcal_start` | explanation before the post-calibration shown (post-calibration on) |
+| `post_calibration_start` / `post_calibration_end` | post-calibration phase (post-calibration on) |
+| `task_end_biogame` | session complete: last game finished (or aborted) — or, with post-calibration on, after it |
 | `task_abort_biogame` | window closed before the session was done (best effort — the marker connection may already be gone) |

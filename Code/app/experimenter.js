@@ -830,6 +830,8 @@ if (frontend === 'ibreath') {
     <span class="label">cal secs</span>
     <input id="bg-cal-secs" type="number" class="settings-num" min="5" max="120" step="5"
            value="${BG.CALIBRATION_SECS}" />
+    <label title="After the last game: a second calibration-like phase of the same length (cal secs). It only records the breath signal and sends markers — nothing in the game changes.">
+      <input type="checkbox" id="bg-post-cal" ${BG.POST_CALIBRATION ? 'checked' : ''}> post-calibration</label>
   `;
 
   const bgStatusEl   = document.getElementById('bg-status');
@@ -1046,6 +1048,7 @@ if (frontend === 'ibreath') {
       naturalBpmSource: bpmSource,
       baselineBpm,
       showCurve:       document.getElementById('bg-show-curve').checked,
+      postCalibration: document.getElementById('bg-post-cal').checked,
       calibrationSecs: parseInt(document.getElementById('bg-cal-secs').value) || BG.CALIBRATION_SECS,
     });
   });

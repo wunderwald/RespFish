@@ -1,8 +1,9 @@
 // CSV output for the bioGame experiment.
 //
-// Two file types written to CONFIG.DATA_DIR/<subjectCode>/:
+// File types written to CONFIG.DATA_DIR/<subjectCode>/:
 //   eventData.csv          — one row per event (session info, state changes, collects, misses)
 //   frameData_block<N>.csv — one row per simulation frame (CONFIG.SIM_FPS) of block N
+//   postCalibration.csv    — optional post-calibration: one row per breath sample
 //
 // Frame rows are buffered in memory and flushed every FRAME_FLUSH_COUNT rows
 // to avoid high-frequency IPC.
@@ -22,11 +23,13 @@ export class BioGameCSV {
   #onWarn;
 
   #frameBuffer       = [];
+  #postCalBuffer     = [];
   #currentBlockIndex = 0;
 
   #frameHeader = 'timestamp,blockIndex,frame,blockTime,drawn,breathRaw,breathSmoothed,breathNorm,' +
                  'normMin,normMax,avatarY,targetY,itemCount,breathFilter\n';
   #eventHeader = 'timestamp,blockIndex,event,value1,value2\n';
+  #postCalHeader = 'timestamp,t,breathRaw,breathSmoothed\n';   // t = seconds since post-calibration start
 
   // settings: { name: value } — written as `setting` rows by init().
   constructor(subjectCode, group, scene, settings, onWarn) {
@@ -93,6 +96,34 @@ export class BioGameCSV {
     if (!res.ok) this.#warn(`Could not write event '${event}': ${res.error}`);
   }
 
+  // ── Post-calibration (optional, after the last game) ──────────────────────
+
+  async initPostCalCSV() {
+    if (!window.api) return;
+    const res = await window.api.writeCSV(this.#postCalPath, this.#postCalHeader);
+    if (!res.ok) this.#warn(`Could not init postCalibration.csv: ${res.error}`);
+  }
+
+  // row: { t: ISO time, secs, raw, smoothed }
+  bufferPostCal(row) {
+    this.#postCalBuffer.push(row);
+    if (this.#postCalBuffer.length >= CONFIG.POSTCAL_FLUSH_COUNT) this.flushPostCal();
+  }
+
+  async flushPostCal() {
+    const csv = this.#takePostCal();
+    if (!csv || !window.api) return;
+    const res = await window.api.appendCSV(this.#postCalPath, csv);
+    if (!res.ok) this.#warn(`Could not write post-calibration data: ${res.error}`);
+  }
+
+  flushPostCalSync() {
+    const csv = this.#takePostCal();
+    if (!csv || !window.api) return;
+    const res = window.api.appendCSVSync(this.#postCalPath, csv);
+    if (!res.ok) console.error('[CSV] final post-calibration flush failed:', res.error);
+  }
+
   // ── Synchronous variants — only for the 'pagehide' handler (window
   //    closing), where an async write might never arrive. ────────────────
 
@@ -121,6 +152,17 @@ export class BioGameCSV {
       `${r.raw.toFixed(4)},${r.smoothed.toFixed(4)},` +
       `${r.norm.toFixed(4)},${r.normMin.toFixed(6)},${r.normMax.toFixed(6)},${r.avatarY.toFixed(4)},${r.targetY.toFixed(4)},${r.itemCount},${r.breathFilter}`
     ).join('\n') + '\n';
+  }
+
+  #takePostCal() {
+    if (this.#postCalBuffer.length === 0) return null;
+    const buf = this.#postCalBuffer;
+    this.#postCalBuffer = [];
+    return buf.map((r) => `${r.t},${r.secs.toFixed(4)},${r.raw.toFixed(4)},${r.smoothed.toFixed(4)}`).join('\n') + '\n';
+  }
+
+  get #postCalPath() {
+    return `${CONFIG.DATA_DIR}/${this.#subjectCode}/postCalibration.csv`;
   }
 
   #eventRow(blockIndex, event, value1, value2) {

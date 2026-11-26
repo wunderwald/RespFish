@@ -60,11 +60,13 @@ export class BioGameRenderer {
         break;
 
       case STATE.CALIBRATING:
+      case STATE.POST_CALIBRATING:
         this.#drawCalibrating(ctx, w, h, renderData.calProgress ?? 0, renderData.calRemaining ?? 0);
         break;
 
       case STATE.INSTRUCTIONS_CAL:
       case STATE.INSTRUCTIONS_TASK:
+      case STATE.INSTRUCTIONS_POSTCAL:
         drawInstructions(ctx, w, h, renderData.instructions);
         break;
 

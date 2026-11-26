@@ -100,6 +100,10 @@ export default class BioGame {
   #smoother         = createBreathFilter(this.#streamRate.current.hz);
   #lastRaw          = 0;
   #calibration      = null;
+  // Optional post-calibration after the last game (records only).
+  #postCalibration  = CONFIG.POST_CALIBRATION;   // the experimenter's "post-calibration" switch
+  #postCal          = null;   // RespCalibration — times the phase and measures the range
+  #postCalStart     = null;   // performance.now() at its start
   #calFailed        = false;
   #normRange        = [0, 1];
   #rangeTracker     = null;   // AdaptiveRange — follows drift after calibration (RANGE_ADAPT)
@@ -193,6 +197,18 @@ export default class BioGame {
     if (this.#state === STATE.CALIBRATING) {
       this.#calibration.push(this.#smoother.value);
     }
+    // Ends exactly on time: the first sample past the duration finishes the
+    // phase instead of being recorded (#tick only covers a stalled stream).
+    if (this.#state === STATE.POST_CALIBRATING && this.#postCal.isDone) this.#finishPostCalibration();
+    if (this.#state === STATE.POST_CALIBRATING) {
+      this.#postCal.push(this.#smoother.value);
+      this.#csv.bufferPostCal({
+        t: new Date().toISOString(),
+        secs: (performance.now() - this.#postCalStart) / 1000,
+        raw: rawValue,
+        smoothed: this.#smoother.value,
+      });
+    }
   }
 
   setStatus(event) {
@@ -209,7 +225,7 @@ export default class BioGame {
 
   // ── Action handler ────────────────────────────────────────────────────────
 
-  #onAction({ type, subjectCode, group, naturalBpm, naturalBpmSource, baselineBpm, bpmProfile, showCurve, calibrationSecs }) {
+  #onAction({ type, subjectCode, group, naturalBpm, naturalBpmSource, baselineBpm, bpmProfile, showCurve, calibrationSecs, postCalibration }) {
     switch (type) {
       case 'start':
         // Settings only count for a session that actually starts now, so the
@@ -223,11 +239,13 @@ export default class BioGame {
         if (baselineBpm     !== undefined) this.#baselineBpm     = baselineBpm;
         if (showCurve       !== undefined) this.#showCurve       = showCurve;
         if (calibrationSecs !== undefined) this.#calibrationSecs = calibrationSecs;
+        if (typeof postCalibration === 'boolean') this.#postCalibration = postCalibration;
         this.#beginSession();
         break;
 
       case 'next':
         if (this.#state === STATE.INSTRUCTIONS_CAL) this.#startCalibration();
+        else if (this.#state === STATE.INSTRUCTIONS_POSTCAL) this.#startPostCalibration();
         else if (this.#state === STATE.INSTRUCTIONS_TASK || this.#state === STATE.INTERMISSION)
           this.#startCountdown();
         break;
@@ -273,6 +291,7 @@ export default class BioGame {
         bpm_profile_range:   CONFIG.NATURAL_BPM_PROFILES[this.#bpmProfile].range.join('-'),   // e.g. 16-20
         show_curve:          this.#showCurve,
         calibration_secs:    this.#calibrationSecs,
+        post_calibration:    this.#postCalibration,   // post-calibration after the last game (same length)
         breath_filter:       this.#smoother.label,   // e.g. butterworth2_1.5Hz_fs100
         sample_rate_source:  rate.source,            // nominal | measured | default
         num_blocks:          CONFIG.NUM_BLOCKS,
@@ -402,7 +421,8 @@ export default class BioGame {
 
     // An aborted block only ends that block — the session goes on.
     if (this.#blockIndex >= CONFIG.NUM_BLOCKS - 1) {
-      this.#endExperiment();
+      if (this.#postCalibration) this.#explainPostCalibration();
+      else this.#endExperiment();
       return;
     }
 
@@ -417,6 +437,42 @@ export default class BioGame {
     });
   }
 
+  // ── Post-calibration (optional) ───────────────────────────────────────────
+  //
+  // After the last game: the calibration explanation again (waits for
+  // Space/Next), then a calibration-like phase as long as the first
+  // calibration. Nothing in the game changes — it records the breath signal
+  // (postCalibration.csv), sends markers and logs the measured range
+  // (post_calibration_complete) for comparison with the first calibration.
+
+  #explainPostCalibration() {
+    this.#state = STATE.INSTRUCTIONS_POSTCAL;
+    this.#markers.send('instructions_postcal_start');
+    this.#pushState({ stateText: 'games done — explaining the post-calibration — press Space or Next', abortVisible: false });
+  }
+
+  #startPostCalibration() {
+    this.#postCal = new RespCalibration({ durationSecs: this.#calibrationSecs });
+    this.#postCal.start();
+    this.#postCalStart = performance.now();
+    this.#csv.initPostCalCSV();
+    this.#state = STATE.POST_CALIBRATING;
+    this.#markers.send('post_calibration_start');
+    this.#pushState({ stateText: 'post-calibration — recording…' });
+  }
+
+  #finishPostCalibration() {
+    this.#markers.send('post_calibration_end');
+    this.#csv.flushPostCal();
+    const result = this.#postCal.finish();
+    if (result) {
+      this.#csv.appendEvent('', 'post_calibration_complete', result.min.toFixed(6), result.max.toFixed(6));
+    } else {
+      this.#csv.appendEvent('', 'post_calibration_no_range');   // no samples, or a flat signal
+    }
+    this.#endExperiment();
+  }
+
   // Closing the window is how a session is ended early: write the buffered
   // frame rows and a 'session_closed' event (value1 = state it was closed
   // in, value2 = game time if playing) synchronously — an async write might
@@ -425,6 +481,7 @@ export default class BioGame {
     if (!this.#csv || this.#state === STATE.DONE) return;   // no session running
     const playing = this.#state === STATE.PLAYING;
     this.#csv.flushFramesSync(this.#blockNo);
+    this.#csv.flushPostCalSync();
     this.#csv.appendEventSync(this.#blockNo, 'session_closed', this.#state,
       playing ? this.#blockTime.toFixed(2) : '');
     this.#markers.send('task_abort_biogame');   // best effort — the socket may already be gone
@@ -448,6 +505,10 @@ export default class BioGame {
       if (this.#calibration.isDone) {
         this.#finishCalibration();
       }
+    }
+
+    if (this.#state === STATE.POST_CALIBRATING && this.#postCal.isDone) {
+      this.#finishPostCalibration();
     }
 
     if (this.#state === STATE.COUNTDOWN) {
@@ -549,7 +610,7 @@ export default class BioGame {
     this.#lastRafTime = now;
 
     // Calibration preview: no sim, the avatar just follows the signal.
-    if (this.#state === STATE.CALIBRATING) this.#updateSignal(dt);
+    if (this.#state === STATE.CALIBRATING || this.#state === STATE.POST_CALIBRATING) this.#updateSignal(dt);
     this.#advanceSim(now);
 
     if (this.#state === STATE.PLAYING) {
@@ -776,11 +837,11 @@ export default class BioGame {
       group:             this.#group,
       showCurve:         this.#showCurve,
       scrollSpeed:       this.#scrollSpeed,
-      calProgress:       this.#calibration?.progress ?? 0,
-      calRemaining:      Math.ceil(this.#calibration?.remainingSecs ?? this.#calibrationSecs),
+      calProgress:       (this.#state === STATE.POST_CALIBRATING ? this.#postCal : this.#calibration)?.progress ?? 0,
+      calRemaining:      Math.ceil((this.#state === STATE.POST_CALIBRATING ? this.#postCal : this.#calibration)?.remainingSecs ?? this.#calibrationSecs),
       countdownValue,
       countdownProgress: clamp(countdownProgress, 0, 1),
-      instructions:      this.#state === STATE.INSTRUCTIONS_CAL  ? INSTRUCTIONS.calibration()
+      instructions:      this.#state === STATE.INSTRUCTIONS_CAL || this.#state === STATE.INSTRUCTIONS_POSTCAL ? INSTRUCTIONS.calibration()
                        : this.#state === STATE.INSTRUCTIONS_TASK ? INSTRUCTIONS.bioGame()
                        : null,
     };
@@ -797,8 +858,11 @@ export default class BioGame {
       score:        this.#scoreBlock[this.#blockIndex] ?? 0,
       startEnabled: this.#streamReady && this.#state === STATE.IDLE,
       startText:    'Start',
-      nextText:     this.#state === STATE.INSTRUCTIONS_CAL ? 'Start calibration' : `Start game ${this.#blockIndex + 1}`,
+      nextText:     this.#state === STATE.INSTRUCTIONS_CAL ? 'Start calibration'
+                  : this.#state === STATE.INSTRUCTIONS_POSTCAL ? 'Start post-calibration'
+                  : `Start game ${this.#blockIndex + 1}`,
       nextVisible:  this.#state === STATE.INSTRUCTIONS_CAL || this.#state === STATE.INSTRUCTIONS_TASK ||
+                    this.#state === STATE.INSTRUCTIONS_POSTCAL ||
                     this.#state === STATE.INTERMISSION,
       abortVisible: this.#state === STATE.PLAYING,
       calFailed:    this.#state === STATE.CALIBRATING && this.#calFailed,
@@ -808,8 +872,11 @@ export default class BioGame {
       // experimenter's "time left" countdown; null when no game is running.
       // The game clock follows the wall clock, so this stays accurate; it is
       // refreshed with every push (score changes, state changes).
+      // (Also counts down the post-calibration.)
       blockEndsAt:  this.#state === STATE.PLAYING
         ? Date.now() + (CONFIG.BLOCK_DURATION_SECS - this.#blockTime) * 1000
+        : this.#state === STATE.POST_CALIBRATING
+        ? Date.now() + this.#postCal.remainingSecs * 1000
         : null,
       ...overrides,
       stateText:    this.#stateText,

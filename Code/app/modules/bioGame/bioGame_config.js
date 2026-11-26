@@ -22,6 +22,12 @@ export const CONFIG = {
   BLOCK_DURATION_SECS:   300,   // 5 minutes per block
   NUM_BLOCKS:            1,     // one game = the whole task (the code still supports more: intermission between games)
   CALIBRATION_SECS:      30,
+  // Optional second calibration-like phase after the last game (the
+  // experimenter's "post-calibration" switch). Same length as the first
+  // calibration ("cal secs"); changes nothing in the game — it only
+  // records the breath signal (postCalibration.csv), its range and markers.
+  POST_CALIBRATION:      false,
+  POSTCAL_FLUSH_COUNT:   500,   // post-calibration rows buffered before a write (one row per sample)
   COUNTDOWN_SECS:        3.75,  // 3 + 2 + 1 + GO! each 1s, GO 0.75s
 
   // TODO: measure real min/max from pilot recordings and replace these placeholders
@@ -93,6 +99,8 @@ export const STATE = {
   COUNTDOWN:    'countdown',
   PLAYING:      'playing',
   INTERMISSION: 'intermission', // between block 1 and block 2
+  INSTRUCTIONS_POSTCAL: 'instructions_postcal',  // explanation before the post-calibration — waits for Space/Next
+  POST_CALIBRATING: 'post_calibrating',          // post-calibration (after the last game) — records only
   DONE:         'done',
 };
 
