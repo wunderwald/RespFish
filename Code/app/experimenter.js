@@ -3,7 +3,7 @@ import { StreamManager } from './modules/stream/stream.js';
 import { EYELINK_OFFLINE, EYELINK_UNAVAILABLE_STATES, EYELINK_SETUP_STATES }
   from './modules/stream/eyelinkControl.js';
 import { CONFIG }        from './modules/ibreath/config.js';
-import { CONFIG as BG }  from './modules/bioGame/bioGame_config.js';
+import { CONFIG as BG, NATURAL_BPM_GROUPS }  from './modules/bioGame/bioGame_config.js';
 import { CONFIG as BTG } from './modules/beltTrainingGame/beltTrainingGame_config.js';
 import { CONFIG as BL }  from './modules/baseline/baseline_config.js';
 import { loadNaturalBpm, RESTING, baselineFileStem } from './modules/baseline/baselineFiles.js';
@@ -789,6 +789,7 @@ if (frontend === 'ibreath') {
       <select id="bg-group" class="stream-select">
         <option value="slow">Target (slow ${BG.SLOW_BPM} BPM)</option>
         <option value="natural">Control (natural)</option>
+        <option value="regulation">Regulation (natural)</option>
       </select>
     </span>
     <span id="bg-natural-bpm-wrap">
@@ -860,9 +861,9 @@ if (frontend === 'ibreath') {
   const bgWarningEl     = document.getElementById('bg-warning');
 
   // Show natural-BPM field only for the natural condition
-  bgNatBpmWrap.style.display = BG.GROUP === 'natural' ? '' : 'none';
+  bgNatBpmWrap.style.display = NATURAL_BPM_GROUPS.includes(BG.GROUP) ? '' : 'none';
   bgGroupEl.addEventListener('change', () => {
-    bgNatBpmWrap.style.display = bgGroupEl.value === 'natural' ? '' : 'none';
+    bgNatBpmWrap.style.display = NATURAL_BPM_GROUPS.includes(bgGroupEl.value) ? '' : 'none';
   });
 
   // ── Baseline BPM auto-load ────────────────────────────────────────────────────

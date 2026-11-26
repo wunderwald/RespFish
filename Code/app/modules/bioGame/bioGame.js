@@ -137,6 +137,7 @@ export default class BioGame {
   // ── Derived ───────────────────────────────────────────────────────────────
 
   get #activeBpm() {
+    // 'natural' (Control) and 'regulation' both use the natural BPM.
     return this.#group === 'slow' ? CONFIG.SLOW_BPM : this.#naturalBpm;
   }
 
