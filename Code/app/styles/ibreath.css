@@ -33,7 +33,8 @@
 
 /* Subject code inputs (iBreath + bioGame share same underline style) */
 #ib-subject,
-#bg-subject {
+#bg-subject,
+#st-subject {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(174, 212, 237, 0.4);
@@ -48,11 +49,13 @@
   transition: border-color 0.2s;
 }
 #ib-subject:focus,
-#bg-subject:focus {
+#bg-subject:focus,
+#st-subject:focus {
   border-bottom-color: rgba(174, 212, 237, 0.9);
 }
 #ib-subject:disabled,
-#bg-subject:disabled {
+#bg-subject:disabled,
+#st-subject:disabled {
   opacity: 0.4;
   cursor: default;
 }

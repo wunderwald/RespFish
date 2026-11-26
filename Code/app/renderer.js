@@ -5,7 +5,7 @@
  *
  * ── Switching frontends ───────────────────────────────────────────────────
  * Change the FRONTEND constant below to swap the active frontend.
- * Valid values: 'visualizer' | 'ibreath' | 'bioGame' | 'baseline' | 'beltTrainingGame'
+ * Valid values: 'visualizer' | 'ibreath' | 'bioGame' | 'baseline' | 'beltTrainingGame' | 'stressor'
  * (trainingGame/chromeDinoGame moved to ../web — see that project's README)
  *
  * Every frontend module must implement this interface:
@@ -66,6 +66,7 @@ async function init() {
     bioGame:    './modules/bioGame/bioGame.js',
     baseline:   './modules/baseline/baseline.js',
     beltTrainingGame: './modules/beltTrainingGame/beltTrainingGame.js',
+    stressor:   './modules/stressor/stressor.js',
   };
   const { default: FrontendClass } = await import(FRONTEND_PATHS[FRONTEND]);
 

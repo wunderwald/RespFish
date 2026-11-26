@@ -6,7 +6,7 @@ Electron app for real-time respiration biofeedback experiments.
 
 Receives a normalized breath signal `[0, 1]` over WebSocket from `lsl_ws_bridge/` and renders one of several experiment frontends.
 
-The tablet-deployed breath-training games (river crossing, breath runner) have moved to [`../web`](../web) — a standalone browser/React project using the microphone directly, with no lab stream infrastructure. This app is for the lab frontends only (iBreath, BioGame, baseline, belt training game).
+The tablet-deployed breath-training games (river crossing, breath runner) have moved to [`../web`](../web) — a standalone browser/React project using the microphone directly, with no lab stream infrastructure. This app is for the lab frontends only (iBreath, BioGame, baseline, belt training game, stressor).
 
 ## Setup
 
@@ -35,6 +35,7 @@ npm run ibreath           # iBreath / iBeat experiment
 npm run bioGame           # biofeedback breath game
 npm run baseline          # resting-state baseline (video)
 npm run beltTrainingGame  # belt training game
+npm run stressor          # stressor: timer for tasks outside the software
 npm run visualizer        # real-time waveform
 ```
 
@@ -56,6 +57,7 @@ With the direct-launch shortcuts, closing either window quits the app, as before
 | bioGame | Biofeedback game | [docs/bioGame.md](docs/bioGame.md) |
 | baseline | Resting-state recording (video) | [docs/baseline.md](docs/baseline.md) |
 | beltTrainingGame | Belt training game — teaches breath control before BioGame | [docs/beltTrainingGame.md](docs/beltTrainingGame.md) |
+| stressor | Timer for tasks outside the software, with breath recording | [docs/stressor.md](docs/stressor.md) |
 | visualizer | Live signal waveform viewer | [docs/visualizer.md](docs/visualizer.md) |
 | signal | Signal processing utilities | [docs/signal.md](docs/signal.md) |
 | calibration | Respiration signal calibration | [docs/calibration.md](docs/calibration.md) |

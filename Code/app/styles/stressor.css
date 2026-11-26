@@ -1,0 +1,13 @@
+/* stressor.css — Stressor scene: same look as iBreath (styles/ibreath.css):
+   the card-shaped scene with the animated underwater caustics canvas. */
+
+#scene {
+  background: rgb(118, 126, 192);
+}
+
+#st-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

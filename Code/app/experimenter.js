@@ -6,6 +6,7 @@ import { CONFIG }        from './modules/ibreath/config.js';
 import { CONFIG as BG, NATURAL_BPM_GROUPS }  from './modules/bioGame/bioGame_config.js';
 import { CONFIG as BTG } from './modules/beltTrainingGame/beltTrainingGame_config.js';
 import { CONFIG as BL }  from './modules/baseline/baseline_config.js';
+import { CONFIG as ST }  from './modules/stressor/stressor_config.js';
 import { loadNaturalBpm, RESTING, baselineFileStem } from './modules/baseline/baselineFiles.js';
 import { attachSubjectCheck } from './modules/subjectCheck.js';
 import { parseStoryFile, DEFAULT_STORY_FILE, ALL_STORIES } from './modules/ibreath/stories.js';
@@ -58,9 +59,9 @@ if (frontend === 'ibreath') {
   document.getElementById('gaze-bar').style.display = 'none';
 }
 
-// ── Timer bar (ibreath + baseline) ───────────────────────────────────────────
+// ── Timer bar (ibreath + baseline + stressor) ───────────────────────────────────────────
 
-if (!['ibreath', 'baseline'].includes(frontend)) {
+if (!['ibreath', 'baseline', 'stressor'].includes(frontend)) {
   document.getElementById('timer-bar').style.display = 'none';
 }
 
@@ -70,11 +71,11 @@ function fmtTime(secs) {
   return `${Math.floor(secs / 60)}:${(secs % 60).toString().padStart(2, '0')}`;
 }
 
-// ── Settings bar (ibreath, bioGame, beltTrainingGame, baseline) ──────────────
+// ── Settings bar (ibreath, bioGame, beltTrainingGame, baseline, stressor) ────
 
 const settingsBar = document.getElementById('settings-bar');
 
-if (!['ibreath', 'bioGame', 'beltTrainingGame', 'baseline'].includes(frontend)) {
+if (!['ibreath', 'bioGame', 'beltTrainingGame', 'baseline', 'stressor'].includes(frontend)) {
   settingsBar.style.display = 'none';
 }
 
@@ -1342,6 +1343,121 @@ if (frontend === 'ibreath') {
     switch (e.code) {
       case 'Space':  e.preventDefault(); window.api.frontend.sendAction({ type: 'next' });  break;
       case 'Escape': window.api.frontend.sendAction({ type: 'abort' }); break;
+    }
+  });
+
+  window.api.frontend.sendAction({ type: 'ready' });
+
+} else if (frontend === 'stressor') {
+  // ── Stressor HUD ─────────────────────────────────────────────────────────────
+  // A timer for tasks outside the software: pre-recording → explanation →
+  // countdown → optional post-recording. See docs/stressor.md.
+
+  statsEl.innerHTML = `
+    <span id="st-status">waiting for stream…</span>
+    <span>
+      <span class="label">subject</span>
+      <input id="st-subject" type="text" value="${ST.SUBJECT_CODE}"
+             placeholder="subject code" autocomplete="off" spellcheck="false" />
+    </span>
+    <span id="ib-controls">
+      <button id="st-start-btn">Start</button>
+      <button id="st-next-btn" style="display:none">Start countdown</button>
+      <button id="st-end-btn"  style="display:none" title="End the countdown now (the time already used is recorded)">End countdown early</button>
+    </span>
+    <span id="st-space-hint" class="space-hint" style="display:none">Press SPACE to continue</span>
+    <span id="st-warning" style="display:none;color:#e0a838;"></span>
+  `;
+
+  settingsBar.innerHTML = `
+    <span class="label">settings</span>
+    <span class="label">pre-recording secs</span>
+    <input id="st-pre-secs" type="number" class="settings-num" min="1" step="1" value="${ST.PRE_RECORDING_SECS}"
+           title="Recording before the task (a calibration-like phase; nothing reacts to the signal)" />
+    <span class="label">countdown secs</span>
+    <input id="st-task-secs" type="number" class="settings-num" min="1" step="1" value="${ST.TASK_SECS}"
+           title="How long the participant has for the task (shown as a countdown; the explanation says it in minutes)" />
+    <label title="After the countdown: “Die Zeit ist um! Sitz ruhig …” (Space/Next), then a recording as long as the pre-recording">
+      <input type="checkbox" id="st-post" ${ST.POST_RECORDING ? 'checked' : ''}> post-recording</label>
+    <span id="st-settings-warning" class="preset-warning" style="display:none"></span>
+  `;
+
+  const stStatusEl  = document.getElementById('st-status');
+  const stSubjectEl = document.getElementById('st-subject');
+  const stStartBtn  = document.getElementById('st-start-btn');
+  const stSubjectCheck = attachSubjectCheck(stSubjectEl, stStartBtn, (code) => `${ST.DATA_DIR}/${code}/eventData.csv`);
+  const stNextBtn   = document.getElementById('st-next-btn');
+  const stEndBtn    = document.getElementById('st-end-btn');
+  const stSpaceHint = document.getElementById('st-space-hint');
+  const stWarningEl = document.getElementById('st-warning');
+  const stPreEl     = document.getElementById('st-pre-secs');
+  const stTaskEl    = document.getElementById('st-task-secs');
+  const stPostEl    = document.getElementById('st-post');
+  const stSettingsWarnEl = document.getElementById('st-settings-warning');
+  const stTimerStateEl = document.getElementById('ib-state-text');
+  const stElapsedEl    = document.getElementById('ib-elapsed');
+  const stRemainingEl  = document.getElementById('ib-remaining');
+
+  // Whole seconds ≥ 1, or null.
+  const stSecs = (el) => { const n = Number(el.value); return Number.isInteger(n) && n >= 1 ? n : null; };
+  function stCheckSettings() {
+    const bad = [[stPreEl, 'pre-recording secs'], [stTaskEl, 'countdown secs']].filter(([el]) => stSecs(el) == null).map(([, n]) => n);
+    stSettingsWarnEl.textContent   = bad.length ? `⚠ ${bad.join(' and ')} must be a whole number ≥ 1` : '';
+    stSettingsWarnEl.style.display = bad.length ? '' : 'none';
+    return bad.length === 0;
+  }
+  stPreEl.addEventListener('input', stCheckSettings);
+  stTaskEl.addEventListener('input', stCheckSettings);
+
+  // Clock: elapsed since Start, time left in the running timed phase.
+  let stSessionStartedAt = null, stPhaseEndsAt = null;
+  setInterval(() => {
+    stElapsedEl.textContent   = stSessionStartedAt ? fmtTime((Date.now() - stSessionStartedAt) / 1000) : '—';
+    stRemainingEl.textContent = stPhaseEndsAt != null ? fmtTime(Math.ceil(Math.max(0, stPhaseEndsAt - Date.now()) / 1000)) : '—';
+  }, 250);
+
+  window.api.frontend.onState(({ stateText, startEnabled, nextVisible, nextText, endEarlyVisible,
+                                  sessionStartedAt, phaseEndsAt, inputsLocked, warning }) => {
+    if (stateText !== undefined) { stStatusEl.textContent = stateText; stTimerStateEl.textContent = stateText; }
+    if (sessionStartedAt !== undefined) stSessionStartedAt = sessionStartedAt;
+    if (phaseEndsAt      !== undefined) stPhaseEndsAt      = phaseEndsAt;
+    if (startEnabled !== undefined) stSubjectCheck.setStartEnabled(startEnabled);
+    if (nextText     !== undefined) stNextBtn.textContent = nextText;
+    if (nextVisible  !== undefined) {
+      stNextBtn.style.display   = nextVisible ? '' : 'none';
+      stSpaceHint.style.display = nextVisible ? '' : 'none';
+    }
+    if (endEarlyVisible !== undefined) stEndBtn.style.display = endEarlyVisible ? '' : 'none';
+    if (warning !== undefined) {
+      stWarningEl.textContent   = warning ?? '';
+      stWarningEl.style.display = warning ? '' : 'none';
+    }
+    if (inputsLocked) {
+      stSubjectEl.disabled = true;
+      stSubjectCheck.lock();
+      for (const el of settingsBar.querySelectorAll('input, button, select')) el.disabled = true;
+    }
+  });
+
+  stStartBtn.addEventListener('click', () => {
+    if (!stSubjectCheck.isValid()) return;   // the hint under the subject field says why
+    if (!stCheckSettings()) return;
+    window.api.frontend.sendAction({
+      type:             'start',
+      subjectCode:      stSubjectCheck.code(),
+      preRecordingSecs: stSecs(stPreEl),
+      taskSecs:         stSecs(stTaskEl),
+      postRecording:    stPostEl.checked,
+    });
+  });
+  stNextBtn.addEventListener('click', () => window.api.frontend.sendAction({ type: 'next' }));
+  stEndBtn.addEventListener('click', () => {
+    if (confirm('End the countdown now?')) window.api.frontend.sendAction({ type: 'endEarly' });
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      window.api.frontend.sendAction({ type: 'next' });
     }
   });
 
