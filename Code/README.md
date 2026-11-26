@@ -1,4 +1,4 @@
-# RespFish
+# Respy
 
 Electron app for real-time respiration biofeedback experiments.
 
