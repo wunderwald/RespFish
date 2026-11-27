@@ -24,7 +24,7 @@
 import { createBreathFilter, StreamRate } from '../signal/breathFilter.js';
 import { RespCalibration, AdaptiveRange } from '../calibration/calibration.js';
 import { MarkerStream }     from '../stream/markerStream.js';
-import { CONFIG, STATE }    from './bioGame_config.js';
+import { CONFIG, STATE, SLOW_BPM_GROUPS } from './bioGame_config.js';
 import { BioGameRenderer }  from './bioGame_renderer.js';
 import { BioGameCSV }       from './bioGame_csv.js';
 import { BioGameSound }     from './bioGame_sound.js';
@@ -141,8 +141,8 @@ export default class BioGame {
   // ── Derived ───────────────────────────────────────────────────────────────
 
   get #activeBpm() {
-    // 'natural' (Control) and 'regulation' both use the natural BPM.
-    return this.#group === 'slow' ? CONFIG.SLOW_BPM : this.#naturalBpm;
+    // 'slow' (Target) and 'regulation' both use SLOW_BPM; 'natural' (Control) the natural BPM.
+    return SLOW_BPM_GROUPS.includes(this.#group) ? CONFIG.SLOW_BPM : this.#naturalBpm;
   }
 
   // 1-based game number — used for everything written to markers and CSVs
@@ -284,7 +284,7 @@ export default class BioGame {
     this.#csv = new BioGameCSV(
       this.#subjectCode, this.#group, SCENE.id,
       {
-        target_bpm:          this.#activeBpm,   // SLOW_BPM (slow) or the entered natural BPM
+        target_bpm:          this.#activeBpm,   // SLOW_BPM (slow / regulation) or the entered natural BPM (natural)
         natural_bpm_source:  this.#naturalBpmSource,   // baseline | fallback | manual | default
         baseline_bpm:        this.#baselineBpm,        // Resting-baseline average ('' = none found)
         bpm_profile:         this.#bpmProfile,         // child | adult — valid range for baseline_bpm

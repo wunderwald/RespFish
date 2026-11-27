@@ -790,7 +790,7 @@ if (frontend === 'ibreath') {
       <select id="bg-group" class="stream-select">
         <option value="slow">Target (slow ${BG.SLOW_BPM} BPM)</option>
         <option value="natural">Control (natural)</option>
-        <option value="regulation">Regulation (natural)</option>
+        <option value="regulation">Regulation (slow ${BG.SLOW_BPM} BPM)</option>
       </select>
     </span>
     <span id="bg-natural-bpm-wrap">

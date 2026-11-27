@@ -1,7 +1,7 @@
 export const CONFIG = {
   // ── Experiment ───────────────────────────────────────────────────────────
   SUBJECT_CODE:          'TEST',
-  GROUP:                 'slow',   // 'slow' (Target) | 'natural' (Control) | 'regulation' (Regulation)
+  GROUP:                 'slow',   // 'slow' (Target) | 'natural' (Control) | 'regulation' (Regulation — same as 'slow')
   // Natural group: the BPM comes from the subject's Resting baseline if its
   // estimate lies within the selected age profile's `range`; otherwise
   // (none found, or out of range — the experimenter UI then warns) the
@@ -104,7 +104,8 @@ export const STATE = {
   DONE:         'done',
 };
 
-// Groups that breathe at the subject's natural BPM (everything but 'slow').
-// 'regulation' works exactly like 'natural' (Control) — only the name differs,
-// and it is recorded as such in the data.
-export const NATURAL_BPM_GROUPS = ['natural', 'regulation'];
+// Groups that follow the slow SLOW_BPM curve, and those that breathe at the
+// subject's natural BPM. 'regulation' works exactly like 'slow' (Target) — only
+// the name differs, and it is recorded as such in the data.
+export const SLOW_BPM_GROUPS    = ['slow', 'regulation'];
+export const NATURAL_BPM_GROUPS = ['natural'];
