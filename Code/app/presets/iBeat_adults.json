@@ -7,13 +7,11 @@
   "trialDurationSecs": 10,
   "responseTimeoutSecs": 5,
   "showInstructions": true,
-  "questions": [
-    { "id": "sync",        "probability": 0.8, "text": "Hat der Fisch genau zu deinem Herzschlag gepasst?",   "answers": ["yes", "no"], "labels": ["ja", "nein"] },
-    { "id": "placeholder", "probability": 0.2, "text": "Placeholder question — replace before use",   "answers": ["yes", "no"], "labels": ["ja", "nein"] }
-  ],
   "configOverrides": {
     "PEAK_SWELL_MS": 80,
     "PEAK_FADE_MS": 260,
-    "PEAK_CROSS_FRACTION": 0.5
+    "PEAK_CROSS_FRACTION": 0.5,
+    "SHOW_QUESTIONS": false,
+    "FLASHING_IMAGE": false
   }
 }
