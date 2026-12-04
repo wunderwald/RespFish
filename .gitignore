@@ -1,6 +1,7 @@
 .DS_Store
 *.mp4
 *.mov
+*.edf
 .claude
 Code/eeg_viewer/package-lock.json
 Code/eeg_viewer/package-lock.json
